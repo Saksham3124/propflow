@@ -12,7 +12,8 @@ create table if not exists public.proposals (
     timeline text,
     line_items jsonb default '[]'::jsonb,
     total_amount numeric default 0,
-    status text not null default 'Draft' check (status in ('Draft', 'Sent', 'Approved')),
+    status text not null default 'Draft' check (status in ('Draft', 'Sent', 'Approved', 'Changes Requested')),
+    client_feedback text,
     created_at timestamptz not null default now()
 );
 

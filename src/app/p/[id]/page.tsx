@@ -16,6 +16,10 @@ import {
   Check,
   Receipt,
   Layers,
+  MessageSquareQuote,
+  Send,
+  X,
+  AlertCircle,
 } from 'lucide-react';
 import { Proposal } from '@/types/proposal';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -31,7 +35,11 @@ export default function ClientPortalPage({ params }: ClientPortalProps) {
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [loading, setLoading] = useState(true);
   const [approving, setApproving] = useState(false);
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
   const [justApproved, setJustApproved] = useState(false);
+  const [justRequestedChanges, setJustRequestedChanges] = useState(false);
+  const [showChangeRequestForm, setShowChangeRequestForm] = useState(false);
+  const [feedbackText, setFeedbackText] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -47,6 +55,9 @@ export default function ClientPortalPage({ params }: ClientPortalProps) {
       const data = await res.json();
       if (data.proposal) {
         setProposal(data.proposal);
+        if (data.proposal.client_feedback) {
+          setFeedbackText(data.proposal.client_feedback);
+        }
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Error loading proposal');
@@ -71,10 +82,42 @@ export default function ClientPortalPage({ params }: ClientPortalProps) {
 
       setProposal(data.proposal);
       setJustApproved(true);
+      setShowChangeRequestForm(false);
     } catch (err: any) {
       alert(`Error approving proposal: ${err.message}`);
     } finally {
       setApproving(false);
+    }
+  };
+
+  const handleSubmitFeedback = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!feedbackText.trim()) {
+      alert('Please enter your requested changes or feedback.');
+      return;
+    }
+
+    try {
+      setSubmittingFeedback(true);
+      const res = await fetch(`/api/proposals/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: 'Changes Requested',
+          client_feedback: feedbackText.trim(),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to submit change request');
+
+      setProposal(data.proposal);
+      setJustRequestedChanges(true);
+      setShowChangeRequestForm(false);
+    } catch (err: any) {
+      alert(`Error submitting change request: ${err.message}`);
+    } finally {
+      setSubmittingFeedback(false);
     }
   };
 
@@ -130,6 +173,7 @@ export default function ClientPortalPage({ params }: ClientPortalProps) {
   }
 
   const isApproved = proposal.status === 'Approved' || justApproved;
+  const hasRequestedChanges = proposal.status === 'Changes Requested' || justRequestedChanges;
 
   return (
     <div className="min-h-screen bg-slate-100/90 py-6 sm:py-10 px-3 sm:px-6 flex flex-col items-center">
@@ -206,6 +250,29 @@ export default function ClientPortalPage({ params }: ClientPortalProps) {
             </span>
           </div>
         </div>
+
+        {/* Changes Requested Confirmation Banner (If already requested) */}
+        {!isApproved && hasRequestedChanges && proposal.client_feedback && (
+          <div className="no-print bg-amber-50 border-b border-amber-200 p-5 sm:px-10 flex items-start gap-3.5">
+            <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="space-y-1 flex-1 text-xs sm:text-sm">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-amber-900">
+                  Revision Request Submitted
+                </span>
+                <span className="text-xs text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full font-medium">
+                  Awaiting Proposal Update
+                </span>
+              </div>
+              <p className="text-amber-800">
+                You requested changes on this proposal. The team has been notified with your note:
+              </p>
+              <div className="bg-white/80 border border-amber-200 rounded-lg p-3 text-slate-800 font-medium italic mt-2">
+                "{proposal.client_feedback}"
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Project & Client Metadata Grid */}
         <div className="p-6 sm:p-10 border-b border-slate-100 bg-slate-50/50 grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-10">
@@ -318,10 +385,10 @@ export default function ClientPortalPage({ params }: ClientPortalProps) {
           </div>
         </div>
 
-        {/* Client Approval Action Section */}
+        {/* Client Approval & Negotiation Action Section */}
         <div className="p-6 sm:p-10 bg-gradient-to-b from-slate-50 to-indigo-50/30 border-t border-slate-200">
           {isApproved ? (
-            /* Confirmation Badge State */
+            /* Confirmation Badge State (Both buttons hidden) */
             <div className="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-6 sm:p-8 text-center space-y-3 shadow-xs">
               <div className="w-14 h-14 rounded-full bg-emerald-600 text-white flex items-center justify-center mx-auto shadow-md shadow-emerald-200 animate-in zoom-in-75 duration-300">
                 <CheckCircle2 className="w-8 h-8" />
@@ -342,39 +409,128 @@ export default function ClientPortalPage({ params }: ClientPortalProps) {
               </div>
             </div>
           ) : (
-            /* Pending Approval CTA */
-            <div className="no-print bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm">
-              <div className="space-y-1 text-center md:text-left">
-                <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200/80">
-                  <Clock className="w-3.5 h-3.5" />
-                  Awaiting Client Approval
+            <div className="no-print space-y-4">
+              {/* Primary Action Card: Approve or Request Changes */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm">
+                <div className="space-y-1 text-center md:text-left">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200/80">
+                    <Clock className="w-3.5 h-3.5" />
+                    {hasRequestedChanges ? 'Changes In Negotiation' : 'Awaiting Client Decision'}
+                  </div>
+                  <h4 className="text-lg font-bold text-slate-900">
+                    Ready to proceed with this proposal?
+                  </h4>
+                  <p className="text-xs sm:text-sm text-slate-500 max-w-lg">
+                    Approve to accept the current scope, deliverables, and timeline, or request
+                    revisions to adjust details with the team.
+                  </p>
                 </div>
-                <h4 className="text-lg font-bold text-slate-900">
-                  Ready to proceed with this proposal?
-                </h4>
-                <p className="text-xs sm:text-sm text-slate-500 max-w-lg">
-                  Clicking "Approve Proposal" confirms your acceptance of the scope, deliverables,
-                  and timeline outlined above.
-                </p>
+
+                {/* Primary & Secondary Action Buttons (Hidden once approved) */}
+                <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto shrink-0">
+                  {/* Secondary Outline Button: Request Changes */}
+                  <button
+                    type="button"
+                    onClick={() => setShowChangeRequestForm((prev) => !prev)}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border-2 border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm sm:text-base transition-all active:scale-95 shadow-xs"
+                  >
+                    <MessageSquareQuote className="w-5 h-5 text-slate-500" />
+                    <span>Request Changes</span>
+                  </button>
+
+                  {/* Primary Action: Approve Proposal */}
+                  <button
+                    type="button"
+                    onClick={handleApprove}
+                    disabled={approving}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-sm sm:text-base shadow-lg shadow-emerald-600/25 transition-all transform active:scale-95"
+                  >
+                    {approving ? (
+                      <>
+                        <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        <span>Confirming Approval...</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="w-5 h-5" />
+                        <span>Approve Proposal</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
 
-              <button
-                onClick={handleApprove}
-                disabled={approving}
-                className="w-full md:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-sm sm:text-base shadow-lg shadow-emerald-600/25 transition-all transform active:scale-95 shrink-0"
-              >
-                {approving ? (
-                  <>
-                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    <span>Confirming Approval...</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-5 h-5" />
-                    <span>Approve Proposal</span>
-                  </>
-                )}
-              </button>
+              {/* Inline Request Changes Form Card */}
+              {showChangeRequestForm && (
+                <form
+                  onSubmit={handleSubmitFeedback}
+                  className="bg-white border-2 border-amber-200 rounded-2xl p-6 sm:p-7 shadow-md space-y-4 animate-in fade-in slide-in-from-top-3 duration-200"
+                >
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+                        <MessageSquareQuote className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-900">
+                          Request Proposal Adjustments
+                        </h4>
+                        <p className="text-xs text-slate-500">
+                          Your request will update the proposal status to "Changes Requested" and notify the founder.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowChangeRequestForm(false)}
+                      className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-700">
+                      Adjustment Details
+                    </label>
+                    <textarea
+                      required
+                      rows={4}
+                      placeholder="Tell us what you'd like adjusted in scope, timeline, or deliverables..."
+                      value={feedbackText}
+                      onChange={(e) => setFeedbackText(e.target.value)}
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all text-slate-900 leading-relaxed"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowChangeRequestForm(false)}
+                      className="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submittingFeedback}
+                      className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-semibold text-xs sm:text-sm shadow-md shadow-amber-600/20 transition-all active:scale-95"
+                    >
+                      {submittingFeedback ? (
+                        <>
+                          <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          <span>Submitting Request...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Send className="w-4 h-4" />
+                          <span>Submit Change Request</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           )}
         </div>

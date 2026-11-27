@@ -3,7 +3,7 @@ export interface LineItem {
   amount: number;
 }
 
-export type ProposalStatus = 'Draft' | 'Sent' | 'Approved';
+export type ProposalStatus = 'Draft' | 'Sent' | 'Approved' | 'Changes Requested';
 
 export interface Proposal {
   id: string;
@@ -14,6 +14,7 @@ export interface Proposal {
   line_items: LineItem[];
   total_amount: number;
   status: ProposalStatus;
+  client_feedback?: string | null;
   created_at: string;
 }
 
@@ -24,6 +25,7 @@ export interface CreateProposalInput {
   timeline?: string;
   line_items?: LineItem[];
   status?: ProposalStatus;
+  client_feedback?: string;
 }
 
 export interface UpdateProposalInput {
@@ -34,4 +36,5 @@ export interface UpdateProposalInput {
   line_items?: LineItem[];
   total_amount?: number;
   status?: ProposalStatus;
+  client_feedback?: string | null;
 }

@@ -17,6 +17,7 @@ import {
   Folder,
   FileText,
   AlertCircle,
+  MessageSquareQuote,
 } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -45,6 +46,7 @@ export default function EditProposalPage({ params }: EditProposalPageProps) {
   const [summary, setSummary] = useState('');
   const [timeline, setTimeline] = useState('');
   const [status, setStatus] = useState<ProposalStatus>('Draft');
+  const [clientFeedback, setClientFeedback] = useState<string | null>(null);
   const [lineItems, setLineItems] = useState<LineItem[]>([
     { description: 'Initial Discovery & Architecture', amount: 1500 },
     { description: 'Design & Implementation Sprint', amount: 3500 },
@@ -77,6 +79,7 @@ export default function EditProposalPage({ params }: EditProposalPageProps) {
         setSummary(p.summary || '');
         setTimeline(p.timeline || '');
         setStatus(p.status || 'Draft');
+        setClientFeedback(p.client_feedback || null);
         setLineItems(
           Array.isArray(p.line_items) && p.line_items.length > 0
             ? p.line_items
@@ -133,6 +136,7 @@ export default function EditProposalPage({ params }: EditProposalPageProps) {
         summary,
         timeline,
         status,
+        client_feedback: clientFeedback,
         line_items: lineItems.filter((i) => i.description.trim() || i.amount > 0),
         total_amount: totalAmount,
       };
@@ -279,8 +283,48 @@ export default function EditProposalPage({ params }: EditProposalPageProps) {
           <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm flex items-center gap-2">
             <Check className="w-5 h-5 shrink-0 text-emerald-600" />
             <span>
-              Proposal successfully saved! The live client view and MCP endpoint have been updated.
+              Proposal successfully saved! The live client view and proposal state have been updated.
             </span>
+          </div>
+        )}
+
+        {/* Highlighted Amber Callout Card for Client Feedback */}
+        {clientFeedback && (
+          <div className="bg-gradient-to-r from-amber-50 via-amber-50/90 to-amber-100/60 border-2 border-amber-300 rounded-2xl p-5 sm:p-6 shadow-xs space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-xs">
+                  <MessageSquareQuote className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-amber-950">
+                      Client Requested Changes
+                    </h3>
+                    <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-200 text-amber-900 border border-amber-300">
+                      Feedback
+                    </span>
+                  </div>
+                  <p className="text-xs text-amber-800">
+                    The client submitted revision notes. Review scope, deliverables, or timeline below to accommodate them.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirm('Clear client revision notes?')) {
+                    setClientFeedback(null);
+                  }
+                }}
+                className="text-xs text-amber-700 hover:text-amber-900 underline font-medium shrink-0"
+              >
+                Clear Note
+              </button>
+            </div>
+            <div className="bg-white/95 border border-amber-200 rounded-xl p-4 text-sm font-medium text-slate-800 leading-relaxed shadow-xs">
+              "{clientFeedback}"
+            </div>
           </div>
         )}
 
@@ -356,6 +400,7 @@ export default function EditProposalPage({ params }: EditProposalPageProps) {
                   >
                     <option value="Draft">Draft (Internal planning)</option>
                     <option value="Sent">Sent (Awaiting client approval)</option>
+                    <option value="Changes Requested">Changes Requested (Client asked for revisions)</option>
                     <option value="Approved">Approved (Closed & confirmed)</option>
                   </select>
                 </div>

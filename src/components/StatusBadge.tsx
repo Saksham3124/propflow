@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { ProposalStatus } from '@/types/proposal';
-import { CheckCircle2, Clock, FileEdit, Send } from 'lucide-react';
+import { CheckCircle2, Clock, MessageSquareQuote, Send, FileEdit } from 'lucide-react';
 
 interface StatusBadgeProps {
   status: ProposalStatus;
@@ -27,6 +27,17 @@ export function StatusBadge({ status, size = 'md' }: StatusBadgeProps) {
     );
   }
 
+  if (status === 'Changes Requested') {
+    return (
+      <span
+        className={`inline-flex items-center gap-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300/80 font-medium ${sizeClasses}`}
+      >
+        <MessageSquareQuote className="w-3.5 h-3.5 text-amber-600" />
+        Changes Requested
+      </span>
+    );
+  }
+
   if (status === 'Sent') {
     return (
       <span
@@ -40,9 +51,9 @@ export function StatusBadge({ status, size = 'md' }: StatusBadgeProps) {
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/80 font-medium ${sizeClasses}`}
+      className={`inline-flex items-center gap-1.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200/80 font-medium ${sizeClasses}`}
     >
-      <Clock className="w-3.5 h-3.5 text-amber-600" />
+      <Clock className="w-3.5 h-3.5 text-slate-500" />
       Draft
     </span>
   );

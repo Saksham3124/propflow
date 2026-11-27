@@ -18,6 +18,7 @@ import {
   Filter,
   ArrowUpRight,
   Sparkles,
+  MessageSquareQuote,
 } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -90,7 +91,12 @@ export default function DashboardPage() {
   // Metrics calculations
   const totalProposalsCount = proposals.length;
   const approvedProposals = proposals.filter((p) => p.status === 'Approved');
-  const pendingProposals = proposals.filter((p) => p.status === 'Draft' || p.status === 'Sent');
+  const pendingProposals = proposals.filter(
+    (p) => p.status === 'Draft' || p.status === 'Sent' || p.status === 'Changes Requested'
+  );
+  const changesRequestedCount = proposals.filter(
+    (p) => p.status === 'Changes Requested'
+  ).length;
 
   const pendingValue = pendingProposals.reduce((sum, p) => sum + (Number(p.total_amount) || 0), 0);
   const approvedValue = approvedProposals.reduce((sum, p) => sum + (Number(p.total_amount) || 0), 0);
@@ -196,7 +202,7 @@ export default function DashboardPage() {
                 {formatCurrency(pendingValue)}
               </span>
               <span className="text-xs text-amber-700/80 font-medium">
-                across {pendingProposals.length} proposals
+                across {pendingProposals.length} proposals {changesRequestedCount > 0 ? `(${changesRequestedCount} in revision)` : ''}
               </span>
             </div>
           </div>
@@ -245,12 +251,12 @@ export default function DashboardPage() {
               </div>
 
               {/* Status Filter */}
-              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-medium text-slate-600">
-                {(['All', 'Draft', 'Sent', 'Approved'] as const).map((status) => (
+              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-medium text-slate-600 overflow-x-auto max-w-full">
+                {(['All', 'Draft', 'Sent', 'Changes Requested', 'Approved'] as const).map((status) => (
                   <button
                     key={status}
                     onClick={() => setStatusFilter(status)}
-                    className={`px-3 py-1 rounded-lg transition-all ${
+                    className={`px-3 py-1 rounded-lg transition-all whitespace-nowrap ${
                       statusFilter === status
                         ? 'bg-white text-slate-900 font-semibold shadow-xs'
                         : 'hover:text-slate-900'
@@ -319,6 +325,14 @@ export default function DashboardPage() {
                           <div className="text-xs text-slate-500 truncate max-w-xs sm:max-w-md">
                             {proposal.project_title}
                           </div>
+                          {proposal.client_feedback && (
+                            <div className="mt-1 flex items-center gap-1 text-[11px] text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md max-w-fit">
+                              <MessageSquareQuote className="w-3 h-3 text-amber-600 shrink-0" />
+                              <span className="truncate max-w-[240px]">
+                                Note: {proposal.client_feedback}
+                              </span>
+                            </div>
+                          )}
                         </Link>
                       </td>
 

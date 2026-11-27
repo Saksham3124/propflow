@@ -17,7 +17,23 @@ let fallbackProposals: Proposal[] = [
     ],
     total_amount: 11500,
     status: 'Sent',
+    client_feedback: null,
     created_at: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+  },
+  {
+    id: 'd4e2a1b9-7c8d-4e9f-0a1b-2c3d4e5f6a7b',
+    client_name: 'Nexus Cloud Labs',
+    project_title: 'SaaS Multi-Tenant Database Architecture',
+    summary: 'Designing partitioned PostgreSQL clusters and edge connection pooling.',
+    timeline: '3 Weeks',
+    line_items: [
+      { description: 'Data Modeling & Partitioning Schemas', amount: 3200 },
+      { description: 'Connection Pooler Benchmarking & Tuning', amount: 2600 },
+    ],
+    total_amount: 5800,
+    status: 'Changes Requested',
+    client_feedback: "Could we extend the timeline by 1 week to include load testing with synthetic traffic, and add a staging drill?",
+    created_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
   },
   {
     id: 'b7a2d4e8-5f1c-4b6a-9e2d-0a1b2c3d4e5f',
@@ -32,6 +48,7 @@ let fallbackProposals: Proposal[] = [
     ],
     total_amount: 10000,
     status: 'Approved',
+    client_feedback: null,
     created_at: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
   },
   {
@@ -46,6 +63,7 @@ let fallbackProposals: Proposal[] = [
     ],
     total_amount: 4200,
     status: 'Draft',
+    client_feedback: null,
     created_at: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
   },
 ];
@@ -97,6 +115,7 @@ export async function createProposal(input: CreateProposalInput): Promise<Propos
   const line_items = input.line_items || [];
   const total_amount = calculateTotal(line_items);
   const status = input.status || 'Draft';
+  const client_feedback = input.client_feedback || null;
 
   if (isSupabaseConfigured() && supabase) {
     const { data, error } = await supabase
@@ -110,6 +129,7 @@ export async function createProposal(input: CreateProposalInput): Promise<Propos
           line_items: line_items,
           total_amount: total_amount,
           status: status,
+          client_feedback: client_feedback,
         },
       ])
       .select()
@@ -132,6 +152,7 @@ export async function createProposal(input: CreateProposalInput): Promise<Propos
     line_items: line_items,
     total_amount: total_amount,
     status: status,
+    client_feedback: client_feedback,
     created_at: new Date().toISOString(),
   };
 
@@ -150,6 +171,7 @@ export async function updateProposal(
   if (updates.summary !== undefined) payload.summary = updates.summary;
   if (updates.timeline !== undefined) payload.timeline = updates.timeline;
   if (updates.status !== undefined) payload.status = updates.status;
+  if (updates.client_feedback !== undefined) payload.client_feedback = updates.client_feedback;
 
   if (updates.line_items !== undefined) {
     payload.line_items = updates.line_items;
@@ -244,9 +266,10 @@ function normalizeProposal(raw: any): Proposal {
     timeline: raw.timeline ? String(raw.timeline) : '',
     line_items: lineItems,
     total_amount: Number(raw.total_amount) || calculateTotal(lineItems),
-    status: (['Draft', 'Sent', 'Approved'].includes(raw.status)
+    status: (['Draft', 'Sent', 'Approved', 'Changes Requested'].includes(raw.status)
       ? raw.status
       : 'Draft') as Proposal['status'],
+    client_feedback: raw.client_feedback ? String(raw.client_feedback) : null,
     created_at: raw.created_at || new Date().toISOString(),
   };
 }
